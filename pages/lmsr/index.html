@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>LMSR para un pequeño mercado de predicción</title>
+  <link rel="stylesheet" href="../../assets/style.css" />
+
+  <meta name="robots" content="index, follow, noai, noimageai" />
+  <meta name="googlebot" content="index, follow" />
+  <meta name="google-extended" content="noindex, nofollow" />
+  <meta name="ia_archiver" content="noindex, nofollow" />
+  <meta name="GPTBot" content="noindex, nofollow" />
+  <meta name="ChatGPT-User" content="noindex, nofollow" />
+  <meta name="ClaudeBot" content="noindex, nofollow" />
+  <meta name="CCBot" content="noindex, nofollow" />
+  <meta name="PerplexityBot" content="noindex, nofollow" />
+  <meta name="Bytespider" content="noindex, nofollow" />
+  <meta name="Amazonbot" content="noindex, nofollow" />
+
+  <script>
+    function fitDisplayMath() {
+      document.querySelectorAll('mjx-container[display="true"]').forEach(el => {
+        el.style.transform = '';
+        el.style.transformOrigin = '';
+        el.style.marginBottom = '';
+
+        const parentWidth = el.parentElement.clientWidth;
+        const mathWidth = el.scrollWidth;
+
+        if (mathWidth > parentWidth && parentWidth > 0) {
+          const scale = parentWidth / mathWidth;
+          const originalHeight = el.getBoundingClientRect().height;
+          el.style.transformOrigin = 'left center';
+          el.style.transform = `scale(${scale})`;
+          el.style.marginBottom = `${originalHeight * (scale - 1)}px`;
+        }
+      });
+    }
+
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        processEscapes: true
+      },
+      startup: {
+        pageReady: () => {
+          return MathJax.startup.defaultPageReady().then(() => {
+            fitDisplayMath();
+          });
+        }
+      }
+    };
+
+    window.addEventListener('resize', fitDisplayMath);
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>
+  <style>
+    mjx-container[display="true"] {
+      overflow: visible;
+      max-width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="snavbar">
+    <div class="snavbar-left">
+      <div class="snavbarname"><a href="../../index.html">José Luengo Fernández</a></div>
+    </div>
+
+    <div class="snavbar-right">
+      <div><img src="" alt="" loading="lazy"></div>
+      <div><a href="../../index.html">◁ Volver</a></div>
+    </div>
+  </div>
+
+  <h1>LMSR para un pequeño mercado de predicción</h1>
+
+
+<div id="content">
+
+<p>Eres el dueño de un mercado de predicción. Tienes un montón de personas que quieren apostar dinero en eventos. Necesitas diseñar un mecanismo para poder ofrecer en tiempo real una probabilidad (si/no) de que ocurran y después recompensar a los acertantes. Así podrás incentivar a que los participantes inyecten información valiosa en el precio. </p>
+
+<p>Hace unos días (nov. 2026) fueron las midterms en EE.UU y se movieron 1.480 millones de dólares en los mercados de predicción intentando adivinar el resultado electoral. Finalmente los demócratas ganaron la cámara, pocas horas después de que los mayores mercados marcaran  $97\%$ y $98\%$ de probabilidad de victoria azul. </p>
+
+<p>Tanto por las matemáticas como por los usos que va a tener el <em>info finance</em> en el futuro, quiero aprender sobre el tema explicándolo aquí. Este artículo va a ser un poco denso y matemático, pero me parece un tema interesante. </p>
+
+<p>Una estrategia que podrías usar para conseguir la opinión general de la gente es recogiendo apuestas de personas que creen que sí o que no va a ocurrir algo. Cuando se resuelva el evento, recompensas a los ganadores con el dinero de los perdedores de forma proporcional a su posición. </p>
+
+<p>Es decir, si alguien apostó el doble que otra persona, se lleva el doble de premio. </p>
+
+<p>La probabilidad que marcaría el mercado antes del evento sería simplemente la fracción del total del volumen apostado a favor. ($W$ = bote a favor, $L$ = bote en contra, en un evento $A$)</p>
+
+<div class="math">
+$$
+P(A) = \frac{W}{W + L}
+$$
+</div>
+
+<p>Esta forma simple de repartir el dinero (proporcional a la posición) se llama <strong>Pari Mutuel</strong>, del francés "parier", apostar y "mutuel" mutuo. Es un "todos contra todos" en el que la banca solamente gestiona el bote.</p>
+
+<p>Sin embargo el mecanismo Pari Mutuel tiene un fallo. Te invito a pensarlo antes de leer el siguiente párrafo donde lo explico. </p>
+
+<p>El problema principal es que no sabes cuánto vas a ganar porque tu premio depende del lado contrario, entonces operas ciegamente. Esto provoca que esperes al último minuto para introducir tu posición, para ver qué han hecho los demás. </p>
+
+<p>Imagina que piensas que un evento va a ocurrir con una probabilidad $p$. Llegas a un mercado de predicción y te encuentras una liquidez inicial $W$ apostada a favor y $L$ en contra. Apuestas una cantidad $x$. </p>
+
+<p>Con la esperanza matemática podemos calcular cuánto esperas ganar. Esta operación es la probabilidad de que recibes el premio multiplicada por el premio. </p>
+
+<p>Si ocurre $A$, entonces ganas el premio $(W+L+x)$ multiplicado por la proporción que representaron tus acciones en el lado sí  $x/(W+x)$.</p>
+
+<p>Según tu propia lógica, hay un $(1-p)$ posibilidades de que pierdas. Esto se tiene en cuenta multiplicando $(1-p)\cdot(-x)$, siendo $-x$ la cantidad que perderías si sale mal. </p>
+
+<p>La función de esperanza quedaría así: </p>
+
+<div class="math">
+$$ E(x) = p \cdot \left[ \frac{x}{W + x} (W + L + x) - x \right] + (1 - p) \cdot (-x) $$
+</div>
+
+<p>Tu objetivo es encontrar la cantidad justa para apostar ($x$) que maximiza $E(x)$. En el punto máximo la derivada de la función vale 0.</p>
+
+<div class="math">
+$$
+\frac{dE(x)}{dx} = 0
+$$
+</div>
+
+<p>Para encontrar este punto derivamos y simplificamos...  </p>
+
+<div class="math">
+$$
+p \cdot \left[ \frac{(1(W+L+x) + x \cdot 1)(W+x) - x(W+L+x) \cdot 1}{(W+x)^2} \right] - 1
+$$
+$$
+= \frac{(p-1)(W+x)^2 + pLW}{(W+x)^2}
+$$
+</div>
+
+<p>Igualamos el numerador a 0...</p>
+
+<div class="math">
+$$(p-1)(W+x)^2 + pLW = 0 \quad$$
+</div>
+
+<p>Y obtenemos la $x$, que es la cantidad óptima para apostar: </p>
+
+<div class="math">
+$$
+ \quad \quad x =  \sqrt{\frac{-pLW}{(p-1)}} - W
+$$
+</div>
+
+<p>Como sabíamos de antes, la cantidad $x$ óptima para nuestra apuesta depende del comportamiento de los demás participantes del mercado. Depende del bote a favor $W$ y el bote en contra $L$, no solo la probabilidad  $p$ que pensamos.  Por esto es lógico esperar hasta el final para apostar viendo cómo está el mercado. </p>
+
+<p>Aun así, hay un problema todavía peor. Como banca, queremos que los participantes inyecten en el precio la probabilidad honesta que le asignan al evento.  Sin embargo la probabilidad honesta "$p$" no es igual a la que maximiza tus beneficios "$q$". Usamos nuestra probabilidad "$p$" para decidir cuánto nos jugamos, pero este dato no es el que acaba en el marcador. </p>
+
+<p>Para ver esto calculamos la probabilidad "$q$" del marcador tras nuestra apuesta. El bote a favor será $W+x$, y sustituimos el valor de $x$ hallado antes. </p>
+
+<div class="math">
+$$
+q = \frac{W+x}{W+L+x} = \frac{\sqrt{\frac{-pLW}{(p-1)}}}{L + \sqrt{\frac{-pLW}{(p-1)}}} \neq p
+$$
+</div>
+
+<p>Como $p \neq q$, vemos que maximizando nuestro beneficio no podemos ser honestos. Para el marcador esto es un problema, porque significa que hay información oculta que no acaba en los precios. Es fundamental que $p = q$ para que la probabilidad verdadera en la mente de los participantes "$p$" sea la misma que la que tienen que introducir "$q$" para maximizar su beneficio. </p>
+
+<p>Entonces, partiendo de la función de esperanza $E(x)$ vamos a deducir qué función de recompensa $f(x)$ cumple que $p = q$. Llamo función de recompensa a la regla que vamos a usar para decidir cómo repartir el dinero. </p>
+
+<p>Veamos el caso general con $n$ eventos: siendo $p_j$ la probabilidad honesta de cada evento y $q_j$ la que introduces en el precio. Un ejemplo de situación con varios eventos podría ser predecir el caballo ganador en una carrera. </p>
+
+<p>Como es seguro que gane uno de los caballos, todas las probabilidades $q$ tienen que sumar $1$. Por lo tanto si tenemos $n$ posibilidades hay $n-1$ grados de libertad, porque la última probabilidad es simplemente lo que les queda a las otras para llegar al $100\%$. </p>
+
+<div class="math">
+$$
+q_n = 1 - \sum_{j=1}^{n-1} q_j
+$$
+</div>
+
+<p>Separamos la esperanza de las primeras $n-1$ posibilidades y añadimos la de la última sustituyendo $q_n$ por su expresión en función de las demás. </p>
+
+<div class="math">
+$$
+E(q_1, \dots, q_{n-1}) = \sum_{j=1}^{n-1} p_j f(q_j) + p_n f\left(1 - \sum_{j=1}^{n-1} q_j\right)
+$$
+</div>
+
+<p>Recuerda que estamos buscando $f()$. Para esto vamos a calcular el máximo de la función e imponer que $q_i = p_i$. Se deriva respecto a $q_i$ quedando solo estos términos: </p>
+
+<div class="math">
+$$
+\frac{\partial E(q_1, \dots, q_{n-1})}{\partial q_i} = p_i \frac{\partial f(q_i)}{\partial q_i} + p_n \frac{\partial f(q_n)}{\partial q_n} (-1)
+$$
+</div>
+
+<p>Se iguala la derivada parcial a $0$:</p>
+
+<div class="math">
+$$
+p_i f'(q_i) - p_n f'(q_n) = 0
+$$
+</div>
+
+<p>Entonces se puede deducir que para todo $i$ se cumple lo siguiente: </p>
+
+<div class="math">
+$$
+p_i f'(q_i) = p_n f'(q_n)
+$$
+</div>
+
+<p>Lo que vamos a hacer es sustituir $q_i$ por $p_i$, porque de todas las funciones de recompensa que podríamos tener escogemos solamente aquella en la que el máximo caiga en $p_i = q_i$. Entonces queda: </p>
+
+<div class="math">
+$$
+p_i f'(p_i) = p_n f'(p_n)
+$$
+</div>
+
+<p>Como esta multiplicación da lo mismo $\forall i$, es algo invariante. Esta constante es probabilidad honesta multiplicada por la sensibilidad del premio (cuánto cambia el premio por cambio de probabilidad). Vamos a llamarla $b$ o "parámetro de liquidez".</p>
+
+<p>Explicándolo brevemente esa constante $b$ representa el pago extra de la banca por cada vez que multiplicas la probabilidad por e $\approx$ 2.718 y aciertas. Tiene unidades de monedas, \$ o €. A efectos prácticos es como la <em>pesadez</em> del mercado o cuánto cuenta la opinión de una persona. Esto tiene una explicación con más detenimiento que he decidido omitir. Lo importante es que es constante. </p>
+
+<div class="math">
+$$
+p_i f'(p_i) = b
+$$
+</div>
+
+<p>Una pequeña condición más que voy a omitir es que para que esta cantidad sea obligatoriamente invariante se debe cumplir que $n\ge3$, pero como vamos a deducir el caso general no hay problema. </p>
+
+<p>Despejamos de la última ecuación:  </p>
+
+<div class="math">
+$$
+f'(p_i) = \frac{b}{p_i}
+$$
+</div>
+
+<p>Entonces, la derivada de la función de recompensa es igual a $b/ p_i$. Esto permite integrar para obtener la función: </p>
+
+<div class="math">
+$$
+f(p_i) = \int \frac{b}{p_i} dp_i = b \ln(p_i) + K
+$$
+</div>
+
+<p>¡Esto es el LMSR! Logarithmic Market Scoring Rule. </p>
+
+<p>Ya tenemos la función de recompensa que buscamos. Es decir, si alguien viene queriendo jugarse una probabilidad $p_i$ en el caso binario, nosotros haríamos lo siguiente: </p>
+
+<ol>
+<li>Si el evento ocurre, le variamos su saldo una cantidad $b \ln(p_i)$</li>
+<li>Si el evento no ocurre, una cantidad $b\ln(1-p_i)$.</li>
+</ol>
+
+<p>Quizás te estés preguntando en este punto cómo es que le vamos a pagar $\ln(p_i)$, porque suponiendo que  $0&lt;p_i&lt;1$ el logaritmo va a dar un resultado negativo. </p>
+
+<p>Imagina que una persona le asignó un $90\%$ de probabilidad a algo que sucedió. Le pagamos $\ln(0.9)= -0.105$. Otra persona le asignó un $10\%$ a algo que sucedió. Le pagamos $\ln(0.1) = -2.302$. ¡Les estamos multando a los dos! Pero ten en cuenta al segundo que se equivocó mucho le multamos mucho más. Piensa en el número que sacamos del logaritmo como una variación del saldo. Que no te preocupe que ambos sean negativos porque después se soluciona averiguando $K$ y desplazando el saldo. </p>
+
+<p>Esta idea de multar si te confundes es idéntica a la función <em>log-loss</em> de Machine Learning, cuando estamos entrenando una red neuronal binaria, usamos tal cual una función de "coste" que multa al modelo cuando se equivoca. Claro, lo suyo es que cada vez se equivoque menos, llegando al mínimo de multa, mínimo de la función de coste, por descenso de gradiente. Esto es para otro artículo, pero se puede plantear un mercado de predicción como si fuera una gran red neuronal donde los saldos de los participantes son los pesos. Pero no se optimiza por descenso de gradiente, sino por incentivo personal. Volvamos al LMSR. </p>
+
+<p>Otra cosa a tener en cuenta es que si alguien le asigna una probabilidad de 0% a algo que finalmente ocurre, le pagamos $\ln(0) = - \infty$. Por hacer tan mala predicción ahora nos debe infinito dinero. Ante infinita certeza de que algo no va a ocurrir, si te equivocas tienes infinito castigo. </p>
+
+<p>Para que quede claro cómo este mercado incentiva poner una probabilidad honesta vamos a plantear la función de esperanza para el LMSR. Siendo $p$ la probabilidad honesta y $q$ la reportada, con sus respectivos premios. </p>
+
+<div class="math">
+$$E(q) = p \cdot \big(b \ln(q) + K\big) + (1 - p)\big(b \ln(1 - q) + K\big)$$
+</div>
+
+<p>Derivamos respecto a $q$ para ver cómo cambia la esperanza si variamos la probabilidad que reportamos. </p>
+
+<div class="math">
+$$\frac{dE(q)}{dq} = p \frac{b}{q} + (1 - p) \frac{b(-1)}{1 - q}$$
+</div>
+
+<p>Igualando a 0...</p>
+
+<div class="math">
+$$0 = \frac{pb}{q} - \frac{(1 - p)b}{1 - q}$$
+</div>
+
+<p>Simplificando...</p>
+
+<div class="math">
+$$0 = \frac{p}{q} - \frac{1 - p}{1 - q} \quad \implies \quad \frac{p}{q} = \frac{1 - p}{1 - q}$$
+</div>
+
+<p>Resulta: </p>
+
+<div class="math">
+$$p - pq = q - pq \quad \implies \quad p = q$$
+</div>
+
+<p>Efectivamente el LMSR cumple que solo se maximizan nuestras ganancias si la probabilidad que reportamos es la misma que nuestra probabilidad honesta. (el punto crítico es un máximo porque la función es cóncava). </p>
+
+<p>Como añadido, está bien saber que en caso de que $n\ge3$ e imponiendo que el premio solo dependa de tu probabilidad $q_i$ asignada al resultado que finalmente ocurre, el LMSR es el único scoring-rule que cumple $p = q$. </p>
+
+<p>De momento tenemos un sistema primitivo, pero queremos un mercado donde ofrecer acciones que pagan 1€ si el evento ocurre y 0 si no. Si el precio se mueve en torno a 50 céntimos quiere decir que la gente está dispuesta a jugarse su dinero y le asigna un $50\%$ de probabilidad de ocurrir al evento. Me voy a referir a este sistema como si fuese una "taquilla". </p>
+
+<p>Como son la misma a partir de ahora renombro $q_i$ como $p_i$ siendo $p_i$ la probabilidad que marca el mercado. </p>
+
+<p>Vamos a igualar el saldo neto de un único acertante en la "taquilla" con el saldo del premio LMSR que es lo que hay que pagarle. Por un lado están sus acciones $s_i$ que le reportan 1€ cada una menos el precio $C$ que pagó por ellas. Por otro lado está el premio que indica el LMSR. Esta igualdad a nivel de usuario es fundamental y vale la pena entenderla.</p>
+
+<div class="math">
+$$\underbrace{s_i}_{\text{Acciones que cobran 1€}} - \underbrace{C}_{\text{coste pagado}} = b \ln(p_i) + K$$
+</div>
+
+<p>Teniendo esta igualdad vamos a plantear el mercado para más de un participante. </p>
+
+<p>Aunque entren muchas personas, desde el punto de vista de la banca es lo mismo. Esto se ve claro si tenemos el estado inicial $0$ y el final $1$. Podemos poner la variación de acciones y coste como la diferencia entre los dos estados: </p>
+
+<div class="math">
+$$\Delta s_i - \Delta C = (s_{i,1} - C_1) - (s_{i,0} - C_0)$$
+</div>
+
+<p>Sustituyendo es claro que como banca tenemos que descontar al premio por cierta probabilidad el premio por la probabilidad anterior. Vamos, que si te encuentras una probabilidad ya introducida hay que descontártela de tu premio. </p>
+
+<div class="math">
+$$b\ln(p_{i,1}) - b\ln(p_{i,0})$$
+</div>
+
+<p>Con $M$ usuarios tenemos la suma telescópica:</p>
+
+<div class="math">
+$$\sum_{u=1}^{M} (\Delta s_{i,u} - \Delta C_u) = \sum_{u=1}^{M} b\big[\ln(p_{i,u}) - \ln(p_{i,u-1})\big]$$
+</div>
+
+<p>Donde solo sobrevive el premio de $p_{i,M}$ (vinculado a la probabilidad que puso el último usuario) y el premio de $p_{i,0}$ (la probabilidad que se encontró el primer usuario). Queda la ecuación general del mercado en su conjunto: </p>
+
+<div class="math">
+$$s_i - C = b\ln(p_{i,M}) - b\ln(p_{i,0})$$
+</div>
+
+<p>Como $-b \ln(p_0)$ es una constante vamos a llamarla $K$. Llegados a este punto esta última expresión representa el saldo de todo el mercado. $C$ es lo que cuestan todas las acciones que hemos emitido en total, y es la incógnita que queremos hallar para poder calcular el precio al que vender acciones individuales. </p>
+
+<p>Como $C$ depende de la probabilidad del evento y no la sabemos, tenemos que despejar $p_i$.</p>
+
+<div class="math">
+$$\ln(p_i) = \frac{s_i - C - K}{b} \quad ; \quad p_i = e^{\frac{s_i - C - K}{b}} = \frac{e^{\frac{s_i}{b}}}{e^{\frac{C+K}{b}}}$$
+</div>
+
+<p>Ahora imponemos que la suma de las probabilidades debe dar 1, como expliqué con el ejemplo de los caballos. </p>
+
+<div class="math">
+$$\sum_{i=1} \frac{e^{\frac{s_i}{b}}}{e^{\frac{C+K}{b}}} = 1 \quad \implies \quad \sum_{i=1} e^{\frac{s_i}{b}} = e^{\frac{C+K}{b}}$$
+</div>
+
+<p>Y ya tenemos cuánto cuestan las acciones $s_1,...,s_n$ que hemos emitido...</p>
+
+<div class="math">
+$$C(s_1, \dots, s_n) = b \ln\left(\sum_{i=1} e^{\frac{s_i}{b}}\right) - K$$
+</div>
+
+<p>Cuando no se han emitido acciones la función de coste debe valer 0 porque al no haber acciones en el pool éste no cuesta nada. $C(0,\dots,0)= 0$<br />
+Imponiendo esta condición obtenemos:</p>
+
+<div class="math">
+$$K = b \ln\left(\sum_{i=1} e^{\frac{0}{b}}\right) = b\ln(n)$$
+</div>
+
+<p>Con esta $K$ podemos mover el 0 en la ecuación de "variación del saldo" LMSR y hacer que el premio sea positivo si se mejora la incertidumbre de partida $1/n$ o negativo si se empeora. </p>
+
+<p>Para la banca esto es importante porque $b \ln(n)$ es lo máximo que puede perder. Podemos tomar el caso límite en el que todo el mundo reportó $100 \%$ y acertó. Sustituyendo en la ecuación general del mercado, para la banca el saldo neto de los usuarios sería el siguiente: </p>
+
+<div class="math">
+$$s_i - C = b\ln(1) - b\ln(p_{i,0}) = 0 + b\ln(n)$$
+</div>
+
+<p>Que equivale a una pérdida de $K$ para la banca. Es el subsidio para aportar liquidez inicial. Lo bueno es que la pérdida está acotada. La banca puede planearla. </p>
+
+<p>Ahora que tenemos cuánto cuesta el pool total, podemos calcular el precio que vamos a cobrar a los usuarios. Si alguien quiere comprar una acción, la cantidad de acciones sube de $s_k$ a $s_k +1$, y el coste del pool total de acciones varía de $C$ a $C + \Delta C$. Entonces el que compra tiene que pagar justo ese coste real $\Delta C$ (en caso de que comprase una acción). Para calcular el cambio que experimenta el coste del pool $C$ cuando modificamos el número de acciones emitido $s_k$  derivamos. Obtenemos el coste marginal...   </p>
+
+<div class="math">
+$$
+\text{Precio}_k = \frac{\partial C(s_1, \dots, s_n)}{\partial s_k} = \frac{e^{\frac{s_k}{b}}}{\sum_{i=1} e^{\frac{s_i}{b}}}
+$$
+</div>
+
+<p>Como curiosidad la ecuación del precio es la <em>softmax</em>. Con dos opciones se reduce a la función sigmoide que también se usa en la regresión logística. Menciono esto porque si tienes en la cabeza cómo es la gráfica de esta función te ayuda mucho a entender como varía el precio según las acciones emitidas. </p>
+
+<div class="math">
+$$ \sigma(z)=\frac{1}{1+e^{-z}} $$
+$$
+\text{Precio}_{\text{sí}} = \frac{e^{s_{\text{sí}}/b}}{e^{s_{\text{sí}}/b}+e^{s_{\text{no}}/b}} = \frac{1}{1+e^{-(s_{\text{sí}}-s_{\text{no}})/b}}
+$$
+$$
+= \sigma\!\left(\frac{s_{\text{sí}}-s_{\text{no}}}{b}\right)
+$$
+</div>
+
+<p>Retomando, este precio es el de un diferencial de acción. Corresponde a la probabilidad del marcador. Cuando alguien venga a comprar una cantidad de acciones, integramos el coste marginal para obtener el precio de su lote. </p>
+
+<div class="math">
+$$\int_{s_k}^{s_k+\Delta s} \text{Precio}_k \, ds_k = \int_{s_k}^{s_k+\Delta s} \frac{\partial C}{\partial s_k}\, ds_k$$
+$$= C(s_k+\Delta s,\ldots) - C(s_k,\ldots)$$
+</div>
+
+<p>Que simplemente coincide con la diferencia de la función de coste. </p>
+
+<p>Ya está construido el mercado. Resumiendo, como market makers nos tenemos que ocupar de lo siguiente: </p>
+
+<ul>
+<li>Contar cuántas acciones hay emitidas de cada lado sí / no. p.ej: 90 sí y 80 no.</li>
+<li>Mostrar el precio marginal calculado con la ecuación de precios (la última del todo). p.ej: Tomando un $b$ = 10 arbitrario.
+<div class="math">
+$$\text{Precio}_{\text{sí}} = \frac{e^{\frac{90}{10}}}{e^{\frac{90}{10}} + e^{\frac{80}{10}}} = \frac{e}{e + 1} \approx 0.731\text{ €}$$
+</div>
+</li>
+<li>Cobramos al comprador la diferencia de la función de coste. Imaginando que compra 1 acción: $C(s_{\text{después}}) - C(s_{\text{antes}}) \approx 0.741\text{ €}$. (no coincide con el precio marginal porque comprar mueve el precio). Guardamos lo recaudado. </li>
+<li>Habiendo emitido 91 acciones del sí y 80 del no, el mercado marca una nueva probabilidad del 75%. </li>
+<li>Finalmente pagamos 1€ por cada acción ganadora que posean los acertantes. </li>
+</ul>
+
+<p>Espero que se haya entendido bien. Mi intención era explicar esto poniéndome en el lugar de alguien que lo descubre por primera vez. Sobre todo ayudar a quienes tengan curiosidad o incluso necesiten de verdad crear este tipo de reglas del juego. Por otra parte muchos conceptos que hay en el artículo son aplicables a campos muy variados. </p>
+
+<p>Yo sigo teniendo muchas ganas de aprender de este tema, y me parece fascinante. Si hay alguna duda o comentario avísame. Quedan todavía varios conceptos cercanos a esto que quiero explicar. Ideas que estoy conociendo poco a poco, pero eso para otro día. Muchas gracias por leer si has llegado hasta aquí. </p>
+
+<h3 id="fuentes-e-inspiración">Fuentes e inspiración</h3>
+
+<p><a href="https://mason.gmu.edu/~rhanson/mktscore.pdf">Hanson, R. (2002). <em>Logarithmic Market Scoring Rules for Modular Combinatorial Information Aggregation</em></a><br />
+<em>Paper de Robin Hanson en el que presenta por primera vez el LMSR en 2002. Es la literatura fundacional del LMSR aplicado como automated market maker.</em></p>
+
+<p><a href="https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf">Shannon, C. E. (1948). A mathematical theory of communication.</a><br />
+<em>Paper de Shannon sobre teoría de la información, es especialmente relevante cuando introduce el logaritmo para la entropía de la información. (página 10 sección 6: Choice, Uncertainty and Entropy)</em>. </p>
+
+<p><a href="https://youtu.be/ngX1nIvnMOM?si=4cf4-EWd4_REnL70">Why prediction markets beat the news - Art of the Problem</a><br />
+<em>Vídeo de Art of the Problem sobre mercados de predicción en general. Es un canal de divulgación muy bueno. Este despertó mi interés sobre el tema. Si tienes pensado empezar por algún sitio que sea por aquí.</em> </p>
+
+<p><a href="https://youtu.be/4yZKGbq1YmA?si=PR7Jn9dykbxeHSDu">Introduction to Prediction Markets, Robin Hanson</a><br />
+<em>Vídeo muy claro de Robin Hanson sobre mercados de predicción y decisiones. Robin Hanson también tiene una página web: <a href="https://www.overcomingbias.com">overcomingbias.com</a>.</em></p>
+
+<p><a href="https://vitalik.eth.limo/general/2024/11/09/infofinance.html">From prediction markets to info finance - Vitalik Buterin</a><br />
+<em>Artículo de Vitalik Buterin sobre finanzas de la información y sus aplicaciones en problemas como gobernanza, legitimidad y toma de decisiones.</em>  </p>
+
+<p><a href="https://youtu.be/A-BRXgvrfOc?si=QDkhM04qqsyO5aXr">From Event Markets to Information Finance | Clément Lesaege, Seer/Kleros | ETHTaipei 2026</a> <br />
+<em>Vídeo sobre info finance muy reciente y su aspecto más tecnológico.</em></p>
+
+<p><a href="https://beza1e1.tuxen.de/articles/LMSR.html">Implementing a LMSR Prediction Market</a><br />
+<em>Pequeño artículo sobre implementación del LMSR.</em> </p>
+
+<p><a href="https://www.businessinsider.es/economia/kalshi-polymarket-juegan-credibilidad-elecciones-eeuu-1480-millones-apuestas_7056633_0.html">Dato de 1480 millones en volumen de apuestas </a><br />
+<em>Cuánto volumen se movía entre Polymarket y Kalshi debido a las elecciones.</em> </p>
+
+<p><a href="https://www.oddschecker.com/us/insight/specials/politics/20261103-2026-midterm-election-tracker-live-odds-and-prediction-market-prices-for-2026-election-night#:~:text=Check%20out%20what%20the%20prediction%20markets%20are,races%20on%20the%20CFTC%2Dregulated%2C%20peer%2Dto%2Dpeer%20exchange%20today.">Dato electoral del 97%  98% antes de las elecciones</a><br />
+<em>Lo que marcaban Polymarket y Kalshi prediciendo las midterms.</em> </p>
+
+<p><a href="https://es.wikipedia.org/wiki/Función_sigmoide">Función Sigmoide Wikipedia</a><br />
+<em>Para ver cómo es la forma de la softmax.</em> </p>
+
+</div>
+<br>
+
+<p>Ver <a href = "https://joslfer.com">todo lo demás.</a></p>
+
+<a class="ad" href="https://acopio.substack.com/welcome" target="_blank">
+  Recibe posts como este al suscribirte.
+</a>
+
+  <div class="snavfooter"></div>
+    <hr>
+    <p class="snavfootertext">© 2025 José Luengo Fernández. Todos los derechos reservados.</p>
+    <p class="snavfootertext">-⚇-</p>
+</body>
+</html>
