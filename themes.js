@@ -1958,9 +1958,6 @@
     }
   }
 
-
-  // Una tormenta = 1 a 3 rayos seguidos
-
   function lanzarRelampago() {
 
     if (!capaRayos) return;
@@ -1979,9 +1976,6 @@
         i * (90 + Math.random() * 160)
       );
     }
-
-
-    // El fantasma titila con el relámpago
 
     parpadeoHasta = performance.now() + 250;
   }
@@ -2033,5 +2027,1008 @@
   activar(true);
 
   programarRelampago();
+
+})();
+(() => {
+
+  // ───────── Copos fractales hexagonales (Navidad) ─────────
+
+  // true = se muestra siempre (para probar)
+  // false = solo del 23 de diciembre al 3 de enero
+  const PRUEBA = false;
+
+  // true = ignora "reducir movimiento" del sistema (solo para probar)
+  const IGNORAR_REDUCIR_MOVIMIENTO = true;
+
+  // true = escribe mensajes en la consola del navegador
+  const DEPURAR = false;
+
+  const NUM_COPOS = 20;            // cuántos copos caen en total
+  const RETRASO_MAX_S = 3;         // los copos van entrando durante este tiempo
+  const ORDEN_INICIAL = 0;         // nivel con el que aparece el copo (0 = solo brazos)
+  const ORDEN_MAX_GRANDES = 3;     // niveles de ramificación de los copos grandes
+  const ORDEN_MAX_PEQUENOS = 2;    // niveles de los pequeños
+  const SEG_POR_ORDEN = 0.9;       // segundos entre un nivel y el siguiente
+  const RADIO_MIN = 14;            // px
+  const RADIO_MAX = 30;            // px
+  const VEL_MIN = 300;             // px/s (lejanos)
+  const VEL_MAX = 400;             // px/s (cercanos)
+
+  // Geometría del fractal
+  const POS_RAMAS = [0.38, 0.68];  // puntos del brazo donde brotan ramas (0 a 1)
+  const ESCALA_RAMA = 0.42;        // longitud de cada rama respecto a su brazo
+  const ANGULO_RAMA = 70;          // grados respecto al brazo
+
+  const COLOR_LINEA = 'rgba(240, 248, 255, ';   // se completa con el alfa
+  const COLOR_HALO = 'rgba(25, 55, 115, ';      // contorno oscuro, se completa con el alfa
+  const COLOR_BRILLO = 'rgba(130, 180, 255, 0.9)';
+
+  // ───────── Rotura ─────────
+
+  const ROMPER_AL_PASAR = true;    // se rompe al pasar el ratón por encima
+  const ROMPER_AL_CLICAR = true;   // también al hacer clic
+  const BLOQUEAR_CLIC = true;      // el clic en un copo no llega a lo de debajo
+  const VENTANA_CLIC_MS = 400;     // un clic justo después de romperse un copo también se absorbe
+  const RADIO_GOLPE = 1.0;         // zona sensible, en múltiplos del radio del copo
+  const TROZOS_MAX = 28;           // máximo de trozos de cristal por copo
+  const CRISTALES = 12;            // destellos en forma de diamante por copo
+  const MAX_PIEZAS = 260;          // tope de piezas en pantalla a la vez
+  const VEL_TROZOS_MIN = 90;       // px/s, salida de los trozos
+  const VEL_TROZOS_MAX = 340;      // px/s
+  const EMPUJE_RATON = 10;         // cuánto arrastra el ratón a los trozos
+  const GRAVEDAD = 520;            // px/s²
+  const ROZAMIENTO = 1.1;          // frena los trozos con el tiempo
+  const VIDA_MIN_S = 0.8;          // segundos que duran los trozos
+  const VIDA_MAX_S = 1.5;
+
+
+  // ───────── Control de fecha ─────────
+
+  const hoy = new Date();
+  const mes = hoy.getMonth();
+  const dia = hoy.getDate();
+
+  const esNavidad =
+    (mes === 11 && (dia === 24 || dia === 25 || dia === 31)) ||
+    (mes === 0 && dia === 1);
+
+  if (!PRUEBA && !esNavidad) return;
+
+  if (
+    !IGNORAR_REDUCIR_MOVIMIENTO &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) return;
+
+  function arrancar() {
+
+    if (DEPURAR) console.log('[Copos] arrancando');
+
+
+    const azar = (min, max) => min + Math.random() * (max - min);
+
+    const acotar = (v, min, max) => Math.max(min, Math.min(max, v));
+
+
+    // ───────── Copo fractal ─────────
+    // Devuelve { path, segs } de radio 1 centrado en el origen.
+    // path = para dibujarlo, segs = lista de segmentos [x1, y1, x2, y2]
+    // (se usan al romperlo). orden = número de niveles de ramificación
+
+    function crearCopo(orden) {
+
+      const path = new Path2D();
+      const segs = [];
+
+      const giro = ANGULO_RAMA * Math.PI / 180;
+
+
+      // Segmento + ramas recursivas
+
+      function rama(x, y, ang, largo, nivel) {
+
+        const ex = x + Math.cos(ang) * largo;
+        const ey = y + Math.sin(ang) * largo;
+
+        path.moveTo(x, y);
+        path.lineTo(ex, ey);
+
+        segs.push([x, y, ex, ey]);
+
+        if (nivel <= 0) return;
+
+        for (const t of POS_RAMAS) {
+
+          const bx = x + (ex - x) * t;
+          const by = y + (ey - y) * t;
+
+          // Más cerca de la punta, ramas más cortas
+          const largoRama = largo * ESCALA_RAMA * (1.15 - t * 0.5);
+
+          rama(bx, by, ang + giro, largoRama, nivel - 1);
+          rama(bx, by, ang - giro, largoRama, nivel - 1);
+        }
+      }
+
+
+      // Seis brazos a 60°
+
+      for (let k = 0; k < 6; k++) {
+
+        const ang = (-90 + k * 60) * Math.PI / 180;
+
+        rama(0, 0, ang, 1, orden);
+      }
+
+
+      // Hexágono central
+
+      const r = 0.2;
+
+      for (let k = 0; k <= 6; k++) {
+
+        const ang = (-90 + k * 60) * Math.PI / 180;
+
+        const hx = Math.cos(ang) * r;
+        const hy = Math.sin(ang) * r;
+
+        if (k === 0) path.moveTo(hx, hy);
+        else path.lineTo(hx, hy);
+
+        if (k > 0) {
+
+          const angPrev = (-90 + (k - 1) * 60) * Math.PI / 180;
+
+          segs.push([
+            Math.cos(angPrev) * r,
+            Math.sin(angPrev) * r,
+            hx,
+            hy
+          ]);
+        }
+      }
+
+      return { path, segs };
+    }
+
+
+    const caminos = [];
+
+    for (let o = 0; o <= ORDEN_MAX_GRANDES; o++) {
+      caminos.push(crearCopo(o));
+    }
+
+
+    // ───────── Canvas ─────────
+
+    const canvas = document.createElement('canvas');
+
+    canvas.setAttribute('aria-hidden', 'true');
+
+    canvas.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 99999;
+      pointer-events: none;
+    `;
+
+    document.body.appendChild(canvas);
+
+    const ctx = canvas.getContext('2d');
+
+    let ancho = 0;
+    let alto = 0;
+    let dpr = 1;
+
+    function ajustar() {
+
+      // Tope de 2: más resolución no se nota y cuesta mucho
+
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      ancho = window.innerWidth;
+      alto = window.innerHeight;
+
+      const w = Math.round(ancho * dpr);
+      const h = Math.round(alto * dpr);
+
+      // Solo se reserva de nuevo el canvas si cambian las medidas
+
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+    }
+
+    ajustar();
+
+    window.addEventListener('resize', ajustar);
+
+
+    // ───────── Sprites (se dibujan UNA vez y luego solo se estampan) ─────────
+
+    function lienzo(w, h) {
+
+      const c = document.createElement('canvas');
+
+      c.width = Math.ceil(w);
+      c.height = Math.ceil(h);
+
+      return c;
+    }
+
+
+    // Un sprite por nivel de copo, con contorno oscuro y brillo ya incluidos
+
+    const SPR_R = Math.max(24, Math.ceil(RADIO_MAX * dpr));
+    const SPR_MARGEN = Math.ceil(SPR_R * 0.45);
+    const SPR_TAM = 2 * (SPR_R + SPR_MARGEN);
+    const GROSOR_REL = 0.095;   // grosor de línea respecto al radio
+
+    const spritesCopo = caminos.map((cam) => {
+
+      const cv = lienzo(SPR_TAM, SPR_TAM);
+      const g = cv.getContext('2d');
+
+      g.translate(SPR_TAM / 2, SPR_TAM / 2);
+      g.scale(SPR_R, SPR_R);
+
+      g.lineJoin = 'round';
+      g.lineCap = 'round';
+
+      // Contorno oscuro (se ve sobre fondos claros)
+      g.strokeStyle = COLOR_HALO + '0.6)';
+      g.lineWidth = GROSOR_REL * 2.3;
+      g.stroke(cam.path);
+
+      // Línea clara con brillo (se ve sobre fondos oscuros)
+      g.shadowColor = COLOR_BRILLO;
+      g.shadowBlur = SPR_R * 0.3;
+      g.strokeStyle = COLOR_LINEA + '1)';
+      g.lineWidth = GROSOR_REL;
+      g.stroke(cam.path);
+
+      return cv;
+    });
+
+
+    // Trozo de cristal: línea horizontal de -L a +L
+
+    const TR_L = 16 * dpr;
+    const TR_LW = 3 * dpr;
+    const TR_M = 8 * dpr;
+
+    const spriteTrozo = (() => {
+
+      const w = 2 * (TR_L + TR_M);
+      const h = 2 * (TR_LW + TR_M);
+
+      const cv = lienzo(w, h);
+      const g = cv.getContext('2d');
+
+      g.translate(w / 2, h / 2);
+      g.lineCap = 'round';
+
+      g.strokeStyle = COLOR_HALO + '0.55)';
+      g.lineWidth = TR_LW * 2.2;
+      g.beginPath();
+      g.moveTo(-TR_L, 0);
+      g.lineTo(TR_L, 0);
+      g.stroke();
+
+      g.shadowColor = COLOR_BRILLO;
+      g.shadowBlur = 5 * dpr;
+      g.strokeStyle = COLOR_LINEA + '1)';
+      g.lineWidth = TR_LW;
+      g.beginPath();
+      g.moveTo(-TR_L, 0);
+      g.lineTo(TR_L, 0);
+      g.stroke();
+
+      return cv;
+    })();
+
+
+    // Cristalito: diamante
+
+    const CR_S = 8 * dpr;
+    const CR_M = 10 * dpr;
+
+    const spriteCristal = (() => {
+
+      const mitad = CR_S * 1.7 + CR_M;
+
+      const cv = lienzo(mitad * 2, mitad * 2);
+      const g = cv.getContext('2d');
+
+      g.translate(mitad, mitad);
+
+      g.shadowColor = COLOR_BRILLO;
+      g.shadowBlur = 8 * dpr;
+
+      g.beginPath();
+      g.moveTo(0, -CR_S * 1.7);
+      g.lineTo(CR_S, 0);
+      g.lineTo(0, CR_S * 1.7);
+      g.lineTo(-CR_S, 0);
+      g.closePath();
+
+      g.fillStyle = COLOR_LINEA + '1)';
+      g.fill();
+
+      g.shadowBlur = 0;
+      g.strokeStyle = COLOR_HALO + '0.5)';
+      g.lineWidth = 0.8 * dpr;
+      g.stroke();
+
+      return cv;
+    })();
+
+
+    // ───────── Copos ─────────
+
+    const copos = [];
+
+    for (let i = 0; i < NUM_COPOS; i++) {
+
+      // Profundidad: 0 = lejos (pequeño, lento), 1 = cerca (grande, rápido)
+      const d = Math.random();
+
+      copos.push({
+
+        d,
+
+        radio: RADIO_MIN + d * (RADIO_MAX - RADIO_MIN),
+
+        vel: VEL_MIN + d * (VEL_MAX - VEL_MIN),
+
+        x0: Math.random(),                       // posición horizontal relativa
+        balanceoAmp: 10 + Math.random() * 30,
+        balanceoFase: Math.random() * Math.PI * 2,
+        balanceoVel: 0.4 + Math.random() * 0.6,
+
+        rot: Math.random() * Math.PI * 2,
+        rotVel: (Math.random() - 0.5) * 0.7,     // rad/s
+
+        alfa: 0.65 + d * 0.3,
+
+        ordenMax: d > 0.4 ? ORDEN_MAX_GRANDES : ORDEN_MAX_PEQUENOS,
+
+        retraso: Math.random() * RETRASO_MAX_S,
+
+        x: 0,
+        y: 0,
+        orden: 0,
+        edad: 0,
+        listo: false
+      });
+    }
+
+
+    // ───────── Piezas de la rotura ─────────
+    // tipo: 'trozo' | 'cristal' | 'anillo'
+
+    const piezas = [];
+
+    // Roturas recientes: sirven para absorber el clic justo después de romper
+
+    const golpes = [];
+
+
+    function romper(c, empujeX, empujeY) {
+
+      c.listo = true;
+
+      golpes.push({ x: c.x, y: c.y, r: c.radio, t: performance.now() });
+
+      const cos = Math.cos(c.rot);
+      const sin = Math.sin(c.rot);
+
+      const escala = c.radio;
+
+      // Empuje del ratón (px/s), limitado
+
+      const ex = acotar(empujeX * EMPUJE_RATON, -600, 600);
+      const ey = acotar(empujeY * EMPUJE_RATON, -600, 600);
+
+      // Inercia de la caída
+
+      const caidaY = c.vel * 0.45;
+
+      const hayHueco = piezas.length < MAX_PIEZAS;
+
+
+      // Trozos: cada segmento del copo sale despedido
+
+      if (hayHueco) {
+
+        const segs = caminos[c.orden].segs;
+
+        const prob = Math.min(1, TROZOS_MAX / segs.length);
+
+        for (const [x1, y1, x2, y2] of segs) {
+
+          if (Math.random() > prob) continue;
+
+          // Segmento en píxeles, con la rotación actual del copo
+
+          const ax = (x1 * cos - y1 * sin) * escala;
+          const ay = (x1 * sin + y1 * cos) * escala;
+          const bx = (x2 * cos - y2 * sin) * escala;
+          const by = (x2 * sin + y2 * cos) * escala;
+
+          const mx = (ax + bx) / 2;
+          const my = (ay + by) / 2;
+
+          const largoMitad = Math.max(Math.hypot(bx - ax, by - ay) / 2, 1.2);
+
+          // Sale hacia fuera del centro
+
+          const dist = Math.hypot(mx, my) || 1;
+
+          const rapidez = azar(VEL_TROZOS_MIN, VEL_TROZOS_MAX) * (0.6 + c.d * 0.6);
+
+          const vida = azar(VIDA_MIN_S, VIDA_MAX_S);
+
+          const grosor = 1.4 + c.d * 1.3;
+
+          piezas.push({
+
+            tipo: 'trozo',
+
+            x: c.x + mx,
+            y: c.y + my,
+
+            vx: (mx / dist) * rapidez + ex + azar(-40, 40),
+            vy: (my / dist) * rapidez + ey + caidaY + azar(-40, 40),
+
+            ang: Math.atan2(by - ay, bx - ax),
+            giro: azar(-9, 9),
+
+            // Escalas del sprite, calculadas una sola vez
+            sx: largoMitad * dpr / TR_L,
+            sy: grosor * dpr / TR_LW,
+
+            vida,
+            vidaMax: vida,
+
+            alfa: c.alfa
+          });
+        }
+
+
+        // Cristalitos: diamantes que titilan
+
+        for (let i = 0; i < CRISTALES; i++) {
+
+          const ang = Math.random() * Math.PI * 2;
+
+          const dentro = Math.random() * escala * 0.9;
+
+          const rapidez = azar(VEL_TROZOS_MIN, VEL_TROZOS_MAX * 1.2);
+
+          const vida = azar(VIDA_MIN_S, VIDA_MAX_S * 1.3);
+
+          const tam = azar(1.6, 3.4) * (0.7 + escala / 30);
+
+          piezas.push({
+
+            tipo: 'cristal',
+
+            x: c.x + Math.cos(ang) * dentro,
+            y: c.y + Math.sin(ang) * dentro,
+
+            vx: Math.cos(ang) * rapidez + ex * 0.7,
+            vy: Math.sin(ang) * rapidez + ey * 0.7 + caidaY,
+
+            ang: Math.random() * Math.PI,
+            giro: azar(-6, 6),
+
+            k: tam * dpr / CR_S,
+
+            fase: Math.random() * Math.PI * 2,
+
+            vida,
+            vidaMax: vida
+          });
+        }
+      }
+
+
+      // Hexágono que se expande desde el centro
+
+      piezas.push({
+
+        tipo: 'anillo',
+
+        x: c.x,
+        y: c.y,
+
+        r0: escala * 0.3,
+        r1: escala * 2.6,
+
+        ang: c.rot,
+
+        vida: 0.4,
+        vidaMax: 0.4
+      });
+    }
+
+
+    // ───────── Ratón ─────────
+
+    let ratonX = null;
+    let ratonY = null;
+    let ratonDX = 0;
+    let ratonDY = 0;
+
+
+    // Distancia al cuadrado de un punto al segmento (ax, ay)-(bx, by)
+
+    function distSegmento2(px, py, ax, ay, bx, by) {
+
+      const dx = bx - ax;
+      const dy = by - ay;
+
+      const largo2 = dx * dx + dy * dy;
+
+      let t = largo2 > 0
+        ? ((px - ax) * dx + (py - ay) * dy) / largo2
+        : 0;
+
+      t = acotar(t, 0, 1);
+
+      const qx = px - (ax + t * dx);
+      const qy = py - (ay + t * dy);
+
+      return qx * qx + qy * qy;
+    }
+
+
+    function copoActivo(c) {
+
+      return !c.listo && c.edad > 0;
+    }
+
+
+    function alMover(e) {
+
+      const px = e.clientX;
+      const py = e.clientY;
+
+      if (ratonX === null) {
+
+        ratonX = px;
+        ratonY = py;
+      }
+
+      const dx = px - ratonX;
+      const dy = py - ratonY;
+
+      ratonDX = dx;
+      ratonDY = dy;
+
+      if (ROMPER_AL_PASAR) {
+
+        for (const c of copos) {
+
+          if (!copoActivo(c)) continue;
+
+          // Se mide contra el trayecto del ratón, no solo su posición final,
+          // para no fallar cuando se mueve rápido
+
+          const r = c.radio * RADIO_GOLPE;
+
+          if (distSegmento2(c.x, c.y, ratonX, ratonY, px, py) < r * r) {
+            romper(c, dx, dy);
+          }
+        }
+      }
+
+      ratonX = px;
+      ratonY = py;
+    }
+
+
+    // ───────── Clic: rompe y no deja pasar el clic a lo de debajo ─────────
+
+    let tragando = false;
+    let temporizadorSeguro = 0;
+
+
+    function alPulsar(e) {
+
+      const x = e.clientX;
+      const y = e.clientY;
+
+      let tocado = false;
+
+      if (ROMPER_AL_CLICAR) {
+
+        for (const c of copos) {
+
+          if (!copoActivo(c)) continue;
+
+          const r = c.radio * RADIO_GOLPE * 1.3;
+
+          const dx = c.x - x;
+          const dy = c.y - y;
+
+          if (dx * dx + dy * dy < r * r) {
+
+            romper(c, 0, 0);
+
+            tocado = true;
+          }
+        }
+      }
+
+      // Copo que se acaba de romper justo aquí (por pasar el ratón)
+
+      if (!tocado) {
+
+        const t = performance.now();
+
+        for (const g of golpes) {
+
+          if (t - g.t > VENTANA_CLIC_MS) continue;
+
+          const r = g.r * RADIO_GOLPE * 1.3;
+
+          const dx = g.x - x;
+          const dy = g.y - y;
+
+          if (dx * dx + dy * dy < r * r) {
+
+            tocado = true;
+
+            break;
+          }
+        }
+      }
+
+      if (tocado && BLOQUEAR_CLIC) {
+
+        tragando = true;
+
+        clearTimeout(temporizadorSeguro);
+        temporizadorSeguro = setTimeout(() => { tragando = false; }, 5000);
+
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      }
+    }
+
+
+    // Mientras dura el gesto, se absorben el resto de eventos del mismo clic
+
+    function tragar(e) {
+
+      if (!tragando) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      if (e.type === 'click') {
+
+        tragando = false;
+
+      } else if (e.type === 'pointerup' || e.type === 'touchend') {
+
+        setTimeout(() => { tragando = false; }, 350);
+      }
+    }
+
+
+    function alCancelar() {
+
+      tragando = false;
+    }
+
+
+    function alSoltar(e) {
+
+      // En táctil no hay "cursor quieto" después de levantar el dedo
+
+      if (e.pointerType === 'touch') ratonX = null;
+    }
+
+
+    function alSalirRaton() {
+
+      ratonX = null;
+    }
+
+
+    const TIPOS_A_TRAGAR = [
+      'pointerup',
+      'mousedown',
+      'mouseup',
+      'click',
+      'dblclick',
+      'auxclick',
+      'touchstart',
+      'touchend'
+    ];
+
+    window.addEventListener('pointermove', alMover, { passive: true });
+    window.addEventListener('pointerdown', alPulsar, { capture: true });
+    window.addEventListener('pointercancel', alCancelar);
+    window.addEventListener('pointerup', alSoltar);
+
+    document.documentElement.addEventListener('mouseleave', alSalirRaton);
+
+    for (const tipo of TIPOS_A_TRAGAR) {
+      window.addEventListener(tipo, tragar, { capture: true, passive: false });
+    }
+
+
+    // ───────── Dibujo de las piezas ─────────
+
+    function dibujarPiezas(dt, ahora) {
+
+      const freno = Math.exp(-ROZAMIENTO * dt);
+
+      for (let i = piezas.length - 1; i >= 0; i--) {
+
+        const p = piezas[i];
+
+        p.vida -= dt;
+
+        if (p.vida <= 0) {
+
+          // Se borra intercambiando con la última (más rápido que splice)
+
+          piezas[i] = piezas[piezas.length - 1];
+          piezas.pop();
+
+          continue;
+        }
+
+        const f = p.vida / p.vidaMax;   // 1 → 0
+
+
+        if (p.tipo === 'anillo') {
+
+          const t = 1 - f;
+
+          const r = p.r0 + (p.r1 - p.r0) * (1 - (1 - t) * (1 - t));
+
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          ctx.beginPath();
+
+          for (let k = 0; k <= 6; k++) {
+
+            const a = p.ang + k * Math.PI / 3;
+
+            const hx = p.x + Math.cos(a) * r;
+            const hy = p.y + Math.sin(a) * r;
+
+            if (k === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+
+          // Resplandor falso: un trazo ancho muy suave y otro fino encima
+
+          ctx.globalAlpha = f * 0.25;
+          ctx.strokeStyle = COLOR_BRILLO;
+          ctx.lineWidth = 5;
+          ctx.stroke();
+
+          ctx.globalAlpha = f * 0.9;
+          ctx.strokeStyle = COLOR_LINEA + '1)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          continue;
+        }
+
+
+        // Física de trozos y cristales
+
+        p.vx *= freno;
+        p.vy = p.vy * freno + GRAVEDAD * dt;
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        // Si ya salió por abajo, no se dibuja más
+
+        if (p.y > alto + 40 && p.vy > 0) {
+          p.vida = 0;   // se elimina en el siguiente fotograma
+          continue;
+        }
+
+        p.ang += p.giro * dt;
+
+        const ca = Math.cos(p.ang);
+        const sa = Math.sin(p.ang);
+
+
+        if (p.tipo === 'trozo') {
+
+          ctx.globalAlpha = acotar(f * 1.6, 0, 1) * p.alfa;
+
+          ctx.setTransform(
+            ca * p.sx,
+            sa * p.sx,
+            -sa * p.sy,
+            ca * p.sy,
+            p.x * dpr,
+            p.y * dpr
+          );
+
+          ctx.drawImage(
+            spriteTrozo,
+            -spriteTrozo.width / 2,
+            -spriteTrozo.height / 2
+          );
+
+          continue;
+        }
+
+
+        // Cristal: diamante que titila
+
+        const titileo = 0.55 + 0.45 * Math.sin(ahora / 45 + p.fase);
+
+        ctx.globalAlpha = acotar(f * 1.4, 0, 1) * titileo;
+
+        ctx.setTransform(
+          ca * p.k,
+          sa * p.k,
+          -sa * p.k,
+          ca * p.k,
+          p.x * dpr,
+          p.y * dpr
+        );
+
+        ctx.drawImage(
+          spriteCristal,
+          -spriteCristal.width / 2,
+          -spriteCristal.height / 2
+        );
+      }
+    }
+
+
+    // ───────── Animación ─────────
+
+    let ultimo = 0;
+    let tiempo = 0;
+
+    function fotograma(ahora) {
+
+      const dt = Math.min(ahora - (ultimo || ahora), 50) / 1000;
+
+      ultimo = ahora;
+      tiempo += dt;
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // El empuje del ratón se va apagando si no se mueve
+
+      const apagar = Math.exp(-dt * 12);
+
+      ratonDX *= apagar;
+      ratonDY *= apagar;
+
+      // Limpia roturas antiguas
+
+      while (golpes.length > 0 && ahora - golpes[0].t > VENTANA_CLIC_MS * 2) {
+        golpes.shift();
+      }
+
+      let vivos = 0;
+
+      for (const c of copos) {
+
+        if (c.listo) continue;
+
+        if (tiempo < c.retraso) {
+          vivos++;
+          continue;
+        }
+
+        if (c.edad === 0) c.y = -c.radio * 1.2;
+
+        c.edad += dt;
+        c.y += c.vel * dt;
+        c.rot += c.rotVel * dt;
+
+        if (c.y > alto + c.radio * 1.2) {
+          c.listo = true;
+          continue;
+        }
+
+        c.x =
+          c.x0 * ancho +
+          Math.sin(c.edad * c.balanceoVel + c.balanceoFase) * c.balanceoAmp;
+
+        // El nivel crece con el tiempo, partiendo de ORDEN_INICIAL
+        c.orden = Math.min(
+          c.ordenMax,
+          ORDEN_INICIAL + Math.floor(c.edad / SEG_POR_ORDEN)
+        );
+
+        // Un copo que cae justo encima del ratón quieto también se rompe
+
+        if (ROMPER_AL_PASAR && ratonX !== null) {
+
+          const dx = c.x - ratonX;
+          const dy = c.y - ratonY;
+
+          const r = c.radio * RADIO_GOLPE;
+
+          if (dx * dx + dy * dy < r * r) {
+
+            romper(c, ratonDX, ratonDY);
+
+            continue;
+          }
+        }
+
+        vivos++;
+
+        // Se estampa el sprite ya preparado
+
+        const k = c.radio * dpr / SPR_R;
+
+        const ca = Math.cos(c.rot) * k;
+        const sa = Math.sin(c.rot) * k;
+
+        ctx.globalAlpha = c.alfa;
+
+        ctx.setTransform(ca, sa, -sa, ca, c.x * dpr, c.y * dpr);
+
+        ctx.drawImage(spritesCopo[c.orden], -SPR_TAM / 2, -SPR_TAM / 2);
+      }
+
+      dibujarPiezas(dt, ahora);
+
+      ctx.globalAlpha = 1;
+
+      if (vivos > 0 || piezas.length > 0) {
+
+        requestAnimationFrame(fotograma);
+
+      } else {
+
+        if (DEPURAR) console.log('[Copos] pasada terminada');
+
+        window.removeEventListener('resize', ajustar);
+        window.removeEventListener('pointermove', alMover);
+        window.removeEventListener('pointerdown', alPulsar, { capture: true });
+        window.removeEventListener('pointercancel', alCancelar);
+        window.removeEventListener('pointerup', alSoltar);
+
+        document.documentElement.removeEventListener('mouseleave', alSalirRaton);
+
+        for (const tipo of TIPOS_A_TRAGAR) {
+          window.removeEventListener(tipo, tragar, { capture: true });
+        }
+
+        clearTimeout(temporizadorSeguro);
+
+        canvas.remove();
+      }
+    }
+
+    requestAnimationFrame(fotograma);
+  }
+
+
+  // Si el script se carga antes de que exista <body>, espera a que esté listo
+
+  if (document.body) {
+    arrancar();
+  } else {
+    document.addEventListener('DOMContentLoaded', arrancar);
+  }
 
 })();
