@@ -213,7 +213,7 @@
     clearTimeout(clickTimer);
     clickTimer = setTimeout(() => (clickCount = 0), 1500);
 
-    if (clickCount === 2) {
+    if (clickCount === 1) {
       face.classList.add("jumping");
       clickCount = 0;
       setTimeout(() => face.classList.remove("jumping"), 600);

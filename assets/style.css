@@ -255,6 +255,16 @@ pre {
 }
 
 
+
+
+.symbol {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; /* evita que se seleccione el texto o la imagen al tocar rápido */
+  user-select: none;
+  outline: none;
+}
+
+
 /* Asteroide */
 
 #asteroid-info {
