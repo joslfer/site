@@ -2088,9 +2088,7 @@
   const mes = hoy.getMonth();
   const dia = hoy.getDate();
 
-  const esNavidad =
-    (mes === 11 && (dia === 24 || dia === 25 || dia === 31)) ||
-    (mes === 0 && dia === 1);
+  const esNavidad = mes === 11 && (dia === 24 || dia === 25);
 
   if (!PRUEBA && !esNavidad) return;
 
